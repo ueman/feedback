@@ -348,7 +348,7 @@ class FeedbackWidgetState extends State<FeedbackWidget>
     );
 
     // Close feedback mode
-    // ignore: use_build_context_synchronously
+    if (!context.mounted) return;
     BetterFeedback.of(context).hide();
   }
 

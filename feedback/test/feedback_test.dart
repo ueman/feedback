@@ -264,6 +264,48 @@ void main() {
       expect(submittedFeedback?.extra, {'rating': 1});
     });
 
+    testWidgets(
+        'does not throw when the widget is disposed while the feedback '
+        'is still being sent', (tester) async {
+      var callbackWasCalled = false;
+
+      final widget = BetterFeedback(
+        child: MyTestApp(
+          onFeedback: (_) => callbackWasCalled = true,
+        ),
+      );
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      final feedbackWidgetState =
+          tester.state<FeedbackWidgetState>(find.byType(FeedbackWidget));
+      feedbackWidgetState.screenshotController = MockScreenshotController();
+
+      // open feedback
+      await tester.tap(find.byKey(const Key('open_feedback')));
+      await tester.pumpAndSettle();
+
+      // write text
+      await tester.enterText(
+        find.byKey(const Key('text_input_field')),
+        'This app is lame, 2/10.',
+      );
+      await tester.pumpAndSettle();
+
+      // submit feedback, but do not wait for the send delay to elapse
+      await tester.tap(find.byKey(const Key('submit_feedback_button')));
+      await tester.pump();
+
+      // the caller leaves the feedback screen while it is still being sent
+      await tester.pumpWidget(const SizedBox());
+
+      // let the send delay elapse so the continuation runs on a context
+      // that is no longer mounted
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(callbackWasCalled, true);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('screenshot navigation works', (tester) async {
       const widget = BetterFeedback(
         mode: FeedbackMode.navigate,
